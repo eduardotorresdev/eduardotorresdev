@@ -6,7 +6,7 @@
  *   <slug>/_token       token de acesso, texto puro
  *   <slug>/index.html   entrada; o resto são arquivos relativos a ela
  *
- * O link enviado ao cliente é /propostas/<slug>?token=XXX. Token certo grava
+ * O link enviado ao cliente é /propostas/<slug>?t=XXX (ou ?token=XXX, forma antiga). Token certo grava
  * um cookie restrito ao caminho da proposta e redireciona pra URL limpa, pra
  * os arquivos relativos (iframes, imagens) passarem sem token na query.
  * Qualquer falha responde o 404 do site: não revela que a proposta existe.
@@ -16,6 +16,7 @@
 
 import { analyticsTags, INGEST_URL, serverEventPayload } from '../_lib/analytics';
 import {
+	contentRange,
 	contentType,
 	cookieName,
 	isLinkPreviewBot,
@@ -134,7 +135,7 @@ async function linkPreview(env: Env, url: URL, slug: string, token: string): Pro
 					const tags = previewTags({
 						title: decodeEntities(title.trim()) || 'Proposta',
 						url: base,
-						image: hasImage ? `${base}${PREVIEW_IMAGE}?token=${encodeURIComponent(token)}` : undefined
+						image: hasImage ? `${base}${PREVIEW_IMAGE}?t=${encodeURIComponent(token)}` : undefined
 					});
 					end.before(tags, { html: true });
 				});
@@ -169,7 +170,8 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ request, env, para
 	const expected = (await (await env.PROPOSALS.get(`${path.slug}/_token`))?.text())?.trim();
 	if (!expected) return notFound(env, url);
 
-	const given = url.searchParams.get('token');
+	// `t` é a forma curta dos links novos; `token` segue valendo pros que já foram enviados.
+	const given = url.searchParams.get('t') ?? url.searchParams.get('token');
 	if (given !== null) {
 		if (!sameToken(given, expected)) {
 			// Link encaminhado truncado ou token trocado: muda o follow-up por
@@ -182,6 +184,7 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ request, env, para
 		if (path.key === `${path.slug}/index.html` && isLinkPreviewBot(request.headers.get('user-agent'))) {
 			return linkPreview(env, url, path.slug, given);
 		}
+		url.searchParams.delete('t');
 		url.searchParams.delete('token');
 		// /propostas/abee → /propostas/abee/: sem a barra os caminhos relativos quebram.
 		const target = url.pathname === base.slice(0, -1) ? base + url.search : url.pathname + url.search;
@@ -205,14 +208,21 @@ export const onRequest: PagesFunction<Env, 'path'> = async ({ request, env, para
 
 	// Assets seguem com etag e revalidação condicional, como antes.
 	if (!type.startsWith('text/html')) {
-		const object = await env.PROPOSALS.get(path.key, { onlyIf: request.headers });
+		const object = await env.PROPOSALS.get(path.key, { onlyIf: request.headers, range: request.headers });
 		if (!object) return notFound(env, url);
 		const headers = new Headers(PRIVATE_HEADERS);
 		headers.set('content-type', type);
 		headers.set('etag', object.httpEtag);
+		headers.set('accept-ranges', 'bytes');
 		// onlyIf casou com If-None-Match: o R2 devolve o objeto sem corpo.
 		if (!('body' in object)) return new Response(null, { status: 304, headers });
-		return new Response(request.method === 'HEAD' ? null : object.body, { headers });
+		// Pedido de trecho (vídeo): devolve só o pedaço, com 206.
+		const partial = request.headers.has('range') && object.range !== undefined;
+		if (partial) headers.set('content-range', contentRange(object.range!, object.size));
+		return new Response(request.method === 'HEAD' ? null : object.body, {
+			status: partial ? 206 : 200,
+			headers
+		});
 	}
 
 	// HTML fica fora da revalidação: o corpo que sai daqui não é o do R2, porque a

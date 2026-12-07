@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	contentRange,
 	contentType,
 	cookieName,
 	isLinkPreviewBot,
@@ -53,6 +54,7 @@ describe('contentType', () => {
 		expect(contentType('abee/index.html')).toBe('text/html; charset=utf-8');
 		expect(contentType('abee/a/B.JPEG')).toBe('image/jpeg');
 		expect(contentType('abee/x.bin')).toBe('application/octet-stream');
+		expect(contentType('abee/hero.mp4')).toBe('video/mp4');
 	});
 });
 
@@ -88,5 +90,14 @@ describe('prévia de link', () => {
 	it('a imagem no bucket fica fora do caminho público', () => {
 		expect(previewImageKey('abee')).toBe('abee/_og.jpg');
 		expect(resolvePath(['abee', '_og.jpg'], false)).toBeNull();
+	});
+});
+
+describe('contentRange', () => {
+	it('monta o cabeçalho do trecho devolvido', () => {
+		expect(contentRange({ offset: 0, length: 2 }, 100)).toBe('bytes 0-1/100');
+		expect(contentRange({ offset: 40 }, 100)).toBe('bytes 40-99/100');
+		expect(contentRange({ suffix: 10 }, 100)).toBe('bytes 90-99/100');
+		expect(contentRange({ suffix: 500 }, 100)).toBe('bytes 0-99/100');
 	});
 });

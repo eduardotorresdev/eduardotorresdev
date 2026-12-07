@@ -72,4 +72,4 @@ if [[ -n $token ]]; then
 	rm -f "$tmp"
 fi
 
-echo "pronto: https://eduardotorres.dev/propostas/$slug?token=…"
+echo "pronto: https://eduardotorres.dev/propostas/$slug?t=…"

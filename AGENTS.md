@@ -82,7 +82,7 @@ tests/                    vitest
 
 ## Propostas privadas
 
-`/propostas/<slug>?token=XXX` serve uma pasta do bucket R2 `eduardotorresdev-propostas` (binding
+`/propostas/<slug>?t=XXX` (ou `?token=XXX`, forma antiga) serve uma pasta do bucket R2 `eduardotorresdev-propostas` (binding
 `PROPOSALS` no projeto Pages, configurado via API). **O material do cliente nunca entra no repo**, que é
 público: só a Function genérica (`functions/propostas/[[path]].ts`, lógica em `functions/_lib/proposal.ts`).
 O token fica em `<slug>/_token` no bucket; acertou, vira cookie no caminho da proposta. Errou: 404 do site.

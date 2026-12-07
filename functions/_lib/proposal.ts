@@ -58,12 +58,24 @@ const TYPES: Record<string, string> = {
 	avif: 'image/avif',
 	gif: 'image/gif',
 	pdf: 'application/pdf',
+	mp4: 'video/mp4',
+	webm: 'video/webm',
 	woff2: 'font/woff2'
 };
 
 export function contentType(key: string): string {
 	const ext = key.slice(key.lastIndexOf('.') + 1).toLowerCase();
 	return TYPES[ext] ?? 'application/octet-stream';
+}
+
+/** `Content-Range` do trecho que o R2 devolveu. O Safari só toca vídeo com resposta 206. */
+export function contentRange(
+	range: { offset?: number; length?: number; suffix?: number },
+	size: number
+): string {
+	const offset = range.suffix !== undefined ? Math.max(0, size - range.suffix) : (range.offset ?? 0);
+	const length = range.suffix !== undefined ? size - offset : (range.length ?? size - offset);
+	return `bytes ${offset}-${offset + length - 1}/${size}`;
 }
 
 /*
